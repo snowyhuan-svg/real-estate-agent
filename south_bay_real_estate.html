@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>South Bay Real Estate Market by Zip Code</title>
+<style>
+  :root {
+    --primary: #1f6f50;
+    --primary-light: #e8f5ee;
+    --accent: #c0392b;
+    --text: #2c2c2c;
+    --muted: #6b7280;
+    --border: #e2e2e2;
+    --bg: #fafafa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+  }
+  header {
+    background: var(--primary); color: #fff; padding: 28px 24px;
+  }
+  header h1 { margin: 0 0 6px; font-size: 24px; }
+  header p { margin: 0; font-size: 14px; opacity: 0.9; }
+  .disclaimer {
+    background: #fff8e1; border: 1px solid #f1d384; color: #7a5d00;
+    padding: 10px 16px; font-size: 13px; margin: 16px 24px; border-radius: 6px;
+  }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    margin: 16px 24px;
+  }
+  .controls input, .controls select {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px;
+  }
+  .controls input { flex: 1; min-width: 200px; }
+  .summary-cards {
+    display: flex; gap: 16px; margin: 0 24px 16px; flex-wrap: wrap;
+  }
+  .card {
+    background: #fff; border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px 18px; min-width: 160px; flex: 1;
+  }
+  .card .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .card .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+  .table-wrap {
+    margin: 0 24px 32px; background: #fff; border: 1px solid var(--border);
+    border-radius: 8px; overflow: auto; max-height: 70vh;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 920px; }
+  th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th {
+    background: var(--primary-light); position: sticky; top: 0; cursor: pointer;
+    font-weight: 600; color: var(--primary); user-select: none;
+  }
+  th:hover { background: #d8eee2; }
+  th .arrow { font-size: 11px; opacity: 0.6; margin-left: 4px; }
+  tr:hover { background: #f5fbf8; }
+  .trend-up { color: #1f8a4c; font-weight: 600; }
+  .trend-down { color: var(--accent); font-weight: 600; }
+  .trend-flat { color: var(--muted); font-weight: 600; }
+  .bar-bg { background: #eee; border-radius: 4px; height: 8px; width: 70px; overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 6px;}
+  .bar-fill { height: 100%; background: var(--primary); }
+  footer { margin: 24px; font-size: 12px; color: var(--muted); }
+  .count { font-size: 13px; color: var(--muted); margin: 0 24px 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>South Bay Real Estate Market Snapshot</h1>
+  <p>Median sold price, year-over-year trend, and median days on market by zip code — Santa Clara County &amp; southern San Mateo County</p>
+</header>
+
+<div class="disclaimer">
+  <strong>Sample data notice:</strong> The figures below are illustrative placeholder values generated for demonstration, based on general regional price patterns as of mid-2026. They are <strong>not</strong> live MLS data. To get real, current numbers, connect a data feed (e.g., Zillow/Redfin export, MLS API, or a CSV from your broker) and this table can be repopulated.
+</div>
+
+<div class="controls">
+  <input type="text" id="search" placeholder="Search by zip code or city...">
+  <select id="cityFilter">
+    <option value="">All cities</option>
+  </select>
+  <select id="trendFilter">
+    <option value="">All trends</option>
+    <option value="up">Rising (YoY +)</option>
+    <option value="down">Declining (YoY -)</option>
+    <option value="flat">Flat (±0.5%)</option>
+  </select>
+</div>
+
+<div class="summary-cards" id="summaryCards"></div>
+
+<p class="count" id="rowCount"></p>
+
+<div class="table-wrap">
+  <table id="dataTable">
+    <thead>
+      <tr>
+        <th data-key="zip">Zip Code</th>
+        <th data-key="city">City</th>
+        <th data-key="medianSold">Median Sold Price</th>
+        <th data-key="yoyTrend">YoY Trend</th>
+        <th data-key="pricePerSqft">Price / Sqft</th>
+        <th data-key="daysOnMarket">Median Days on Market</th>
+        <th data-key="inventory">Active Listings</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<footer>
+  Data is illustrative sample data only, generated for layout/demo purposes. Last "updated" timestamp: June 2026. Build your own data pipeline (CSV upload, MLS API, Zillow/Redfin research export) to replace the dataset in the script below.
+</footer>
+
+<script>
+// ---- Sample dataset: South Bay zip codes (excludes San Francisco) ----
+const data = [
+  // San Jose
+  { zip: "95110", city: "San Jose (Downtown)", medianSold: 905000, yoyTrend: 2.1, pricePerSqft: 720, daysOnMarket: 24, inventory: 58 },
+  { zip: "95111", city: "San Jose (South)", medianSold: 850000, yoyTrend: 1.4, pricePerSqft: 640, daysOnMarket: 27, inventory: 64 },
+  { zip: "95112", city: "San Jose (Central)", medianSold: 920000, yoyTrend: 1.8, pricePerSqft: 700, daysOnMarket: 23, inventory: 52 },
+  { zip: "95116", city: "San Jose (East)", medianSold: 880000, yoyTrend: 2.6, pricePerSqft: 660, daysOnMarket: 22, inventory: 47 },
+  { zip: "95117", city: "San Jose (West)", medianSold: 1180000, yoyTrend: 3.2, pricePerSqft: 810, daysOnMarket: 19, inventory: 33 },
+  { zip: "95118", city: "San Jose (Cambrian)", medianSold: 1350000, yoyTrend: 3.8, pricePerSqft: 860, daysOnMarket: 17, inventory: 29 },
+  { zip: "95119", city: "San Jose (South)", medianSold: 1050000, yoyTrend: 2.0, pricePerSqft: 700, daysOnMarket: 25, inventory: 31 },
+  { zip: "95120", city: "San Jose (Almaden)", medianSold: 1850000, yoyTrend: 4.5, pricePerSqft: 920, daysOnMarket: 15, inventory: 24 },
+  { zip: "95121", city: "San Jose (East)", medianSold: 870000, yoyTrend: 1.2, pricePerSqft: 630, daysOnMarket: 28, inventory: 45 },
+  { zip: "95122", city: "San Jose (East)", medianSold: 830000, yoyTrend: 0.9, pricePerSqft: 610, daysOnMarket: 30, inventory: 50 },
+  { zip: "95123", city: "San Jose (South)", medianSold: 1150000, yoyTrend: 2.7, pricePerSqft: 760, daysOnMarket: 20, inventory: 38 },
+  { zip: "95124", city: "San Jose (Cambrian)", medianSold: 1620000, yoyTrend: 4.0, pricePerSqft: 890, daysOnMarket: 16, inventory: 27 },
+  { zip: "95125", city: "San Jose (Willow Glen)", medianSold: 1550000, yoyTrend: 3.6, pricePerSqft: 880, daysOnMarket: 14, inventory: 26 },
+  { zip: "95126", city: "San Jose (Rose Garden)", medianSold: 1280000, yoyTrend: 2.9, pricePerSqft: 830, daysOnMarket: 18, inventory: 22 },
+  { zip: "95127", city: "San Jose (East Foothills)", medianSold: 1050000, yoyTrend: 1.6, pricePerSqft: 690, daysOnMarket: 26, inventory: 41 },
+  { zip: "95128", city: "San Jose (West)", medianSold: 1190000, yoyTrend: 2.4, pricePerSqft: 790, daysOnMarket: 21, inventory: 30 },
+  { zip: "95129", city: "San Jose (West / Cupertino border)", medianSold: 2050000, yoyTrend: 4.8, pricePerSqft: 980, daysOnMarket: 13, inventory: 19 },
+  { zip: "95130", city: "San Jose (West)", medianSold: 1700000, yoyTrend: 3.9, pricePerSqft: 900, daysOnMarket: 15, inventory: 18 },
+  { zip: "95131", city: "San Jose (North)", medianSold: 1080000, yoyTrend: 2.2, pricePerSqft: 740, daysOnMarket: 22, inventory: 35 },
+  { zip: "95132", city: "San Jose (North)", medianSold: 1120000, yoyTrend: 2.0, pricePerSqft: 730, daysOnMarket: 23, inventory: 34 },
+  { zip: "95133", city: "San Jose (Berryessa)", medianSold: 1020000, yoyTrend: 1.7, pricePerSqft: 700, daysOnMarket: 24, inventory: 36 },
+  { zip: "95135", city: "San Jose (Evergreen)", medianSold: 1380000, yoyTrend: 3.1, pricePerSqft: 780, daysOnMarket: 18, inventory: 28 },
+  { zip: "95136", city: "San Jose (South)", medianSold: 980000, yoyTrend: 1.3, pricePerSqft: 670, daysOnMarket: 27, inventory: 40 },
+  { zip: "95138", city: "San Jose (Santa Teresa)", medianSold: 1450000, yoyTrend: 3.3, pricePerSqft: 800, daysOnMarket: 17, inventory: 25 },
+  { zip: "95148", city: "San Jose (Evergreen)", medianSold: 1180000, yoyTrend: 2.5, pricePerSqft: 750, daysOnMarket: 21, inventory: 31 },
+
+  // Santa Clara
+  { zip: "95050", city: "Santa Clara", medianSold: 1450000, yoyTrend: 3.0, pricePerSqft: 840, daysOnMarket: 19, inventory: 22 },
+  { zip: "95051", city: "Santa Clara", medianSold: 1380000, yoyTrend: 2.8, pricePerSqft: 820, daysOnMarket: 20, inventory: 24 },
+  { zip: "95054", city: "Santa Clara", medianSold: 1500000, yoyTrend: 3.4, pricePerSqft: 860, daysOnMarket: 18, inventory: 17 },
+
+  // Sunnyvale
+  { zip: "94085", city: "Sunnyvale", medianSold: 1550000, yoyTrend: 3.5, pricePerSqft: 880, daysOnMarket: 16, inventory: 19 },
+  { zip: "94086", city: "Sunnyvale", medianSold: 1620000, yoyTrend: 3.7, pricePerSqft: 900, daysOnMarket: 15, inventory: 18 },
+  { zip: "94087", city: "Sunnyvale", medianSold: 1980000, yoyTrend: 4.3, pricePerSqft: 960, daysOnMarket: 13, inventory: 16 },
+  { zip: "94089", city: "Sunnyvale", medianSold: 1480000, yoyTrend: 3.2, pricePerSqft: 850, daysOnMarket: 17, inventory: 21 },
+
+  // Mountain View
+  { zip: "94040", city: "Mountain View", medianSold: 2150000, yoyTrend: 4.6, pricePerSqft: 1020, daysOnMarket: 12, inventory: 14 },
+  { zip: "94041", city: "Mountain View", medianSold: 1850000, yoyTrend: 4.1, pricePerSqft: 980, daysOnMarket: 13, inventory: 15 },
+  { zip: "94043", city: "Mountain View", medianSold: 2050000, yoyTrend: 4.4, pricePerSqft: 1000, daysOnMarket: 12, inventory: 17 },
+
+  // Palo Alto
+  { zip: "94301", city: "Palo Alto (Downtown)", medianSold: 3450000, yoyTrend: 5.2, pricePerSqft: 1450, daysOnMarket: 11, inventory: 9 },
+  { zip: "94303", city: "Palo Alto (East)", medianSold: 2150000, yoyTrend: 3.9, pricePerSqft: 1080, daysOnMarket: 14, inventory: 13 },
+  { zip: "94304", city: "Palo Alto (West)", medianSold: 4200000, yoyTrend: 5.0, pricePerSqft: 1550, daysOnMarket: 10, inventory: 7 },
+  { zip: "94306", city: "Palo Alto (South)", medianSold: 3100000, yoyTrend: 4.7, pricePerSqft: 1380, daysOnMarket: 12, inventory: 10 },
+
+  // Los Altos / Los Altos Hills
+  { zip: "94022", city: "Los Altos", medianSold: 4500000, yoyTrend: 4.9, pricePerSqft: 1500, daysOnMarket: 11, inventory: 8 },
+  { zip: "94024", city: "Los Altos", medianSold: 3950000, yoyTrend: 4.6, pricePerSqft: 1430, daysOnMarket: 12, inventory: 9 },
+
+  // Cupertino
+  { zip: "95014", city: "Cupertino", medianSold: 2850000, yoyTrend: 4.5, pricePerSqft: 1180, daysOnMarket: 11, inventory: 12 },
+
+  // Los Gatos / Saratoga
+  { zip: "95030", city: "Los Gatos", medianSold: 3100000, yoyTrend: 4.2, pricePerSqft: 1150, daysOnMarket: 14, inventory: 11 },
+  { zip: "95032", city: "Los Gatos", medianSold: 2650000, yoyTrend: 3.8, pricePerSqft: 1050, daysOnMarket: 15, inventory: 13 },
+  { zip: "95070", city: "Saratoga", medianSold: 3300000, yoyTrend: 4.0, pricePerSqft: 1100, daysOnMarket: 14, inventory: 9 },
+
+  // Campbell
+  { zip: "95008", city: "Campbell", medianSold: 1480000, yoyTrend: 2.9, pricePerSqft: 840, daysOnMarket: 19, inventory: 18 },
+
+  // Milpitas
+  { zip: "95035", city: "Milpitas", medianSold: 1380000, yoyTrend: 2.6, pricePerSqft: 790, daysOnMarket: 21, inventory: 23 },
+
+  // Morgan Hill / Gilroy (South County — softer market)
+  { zip: "95037", city: "Morgan Hill", medianSold: 1180000, yoyTrend: 0.4, pricePerSqft: 580, daysOnMarket: 35, inventory: 29 },
+  { zip: "95020", city: "Gilroy", medianSold: 980000, yoyTrend: -0.6, pricePerSqft: 520, daysOnMarket: 41, inventory: 33 },
+
+  // Southern San Mateo County
+  { zip: "94061", city: "Redwood City", medianSold: 1950000, yoyTrend: 3.5, pricePerSqft: 1020, daysOnMarket: 16, inventory: 16 },
+  { zip: "94062", city: "Redwood City (Woodside)", medianSold: 3650000, yoyTrend: 3.9, pricePerSqft: 1200, daysOnMarket: 18, inventory: 7 },
+  { zip: "94063", city: "Redwood City", medianSold: 1450000, yoyTrend: 1.8, pricePerSqft: 880, daysOnMarket: 24, inventory: 21 },
+  { zip: "94065", city: "Redwood Shores", medianSold: 1850000, yoyTrend: 3.0, pricePerSqft: 960, daysOnMarket: 17, inventory: 14 },
+  { zip: "94025", city: "Menlo Park", medianSold: 2950000, yoyTrend: 4.3, pricePerSqft: 1280, daysOnMarket: 13, inventory: 11 },
+  { zip: "94027", city: "Atherton", medianSold: 8500000, yoyTrend: 3.6, pricePerSqft: 1850, daysOnMarket: 22, inventory: 6 },
+  { zip: "94070", city: "San Carlos", medianSold: 2350000, yoyTrend: 3.8, pricePerSqft: 1150, daysOnMarket: 14, inventory: 10 },
+  { zip: "94002", city: "Belmont", medianSold: 2050000, yoyTrend: 3.4, pricePerSqft: 1080, daysOnMarket: 15, inventory: 9 },
+  { zip: "94404", city: "Foster City", medianSold: 1750000, yoyTrend: 2.7, pricePerSqft: 940, daysOnMarket: 18, inventory: 12 },
+];
+
+let sortKey = "zip";
+let sortDir = 1;
+
+function fmtCurrency(n) {
+  return "$" + n.toLocaleString("en-US");
+}
+
+function trendClass(v) {
+  if (v > 0.5) return "trend-up";
+  if (v < -0.5) return "trend-down";
+  return "trend-flat";
+}
+
+function trendLabel(v) {
+  const sign = v > 0 ? "+" : "";
+  return `${sign}${v.toFixed(1)}%`;
+}
+
+function populateCityFilter() {
+  const cities = [...new Set(data.map(d => d.city))].sort();
+  const sel = document.getElementById("cityFilter");
+  cities.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c;
+    opt.textContent = c;
+    sel.appendChild(opt);
+  });
+}
+
+function renderSummary(rows) {
+  const avgPrice = Math.round(rows.reduce((a, b) => a + b.medianSold, 0) / rows.length);
+  const avgDom = (rows.reduce((a, b) => a + b.daysOnMarket, 0) / rows.length).toFixed(0);
+  const avgTrend = (rows.reduce((a, b) => a + b.yoyTrend, 0) / rows.length).toFixed(1);
+  const totalInv = rows.reduce((a, b) => a + b.inventory, 0);
+
+  const cards = [
+    { label: "Zip Codes Shown", value: rows.length },
+    { label: "Avg Median Sold Price", value: fmtCurrency(avgPrice) },
+    { label: "Avg YoY Trend", value: (avgTrend > 0 ? "+" : "") + avgTrend + "%" },
+    { label: "Avg Days on Market", value: avgDom + " days" },
+    { label: "Total Active Listings", value: totalInv },
+  ];
+
+  document.getElementById("summaryCards").innerHTML = cards.map(c => `
+    <div class="card">
+      <div class="label">${c.label}</div>
+      <div class="value">${c.value}</div>
+    </div>
+  `).join("");
+}
+
+function render() {
+  const search = document.getElementById("search").value.trim().toLowerCase();
+  const cityFilter = document.getElementById("cityFilter").value;
+  const trendFilter = document.getElementById("trendFilter").value;
+
+  let rows = data.filter(d => {
+    const matchesSearch = !search || d.zip.includes(search) || d.city.toLowerCase().includes(search);
+    const matchesCity = !cityFilter || d.city === cityFilter;
+    let matchesTrend = true;
+    if (trendFilter === "up") matchesTrend = d.yoyTrend > 0.5;
+    else if (trendFilter === "down") matchesTrend = d.yoyTrend < -0.5;
+    else if (trendFilter === "flat") matchesTrend = Math.abs(d.yoyTrend) <= 0.5;
+    return matchesSearch && matchesCity && matchesTrend;
+  });
+
+  rows.sort((a, b) => {
+    let va = a[sortKey], vb = b[sortKey];
+    if (typeof va === "string") { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+    if (va < vb) return -1 * sortDir;
+    if (va > vb) return 1 * sortDir;
+    return 0;
+  });
+
+  document.getElementById("rowCount").textContent = `Showing ${rows.length} of ${data.length} zip codes`;
+
+  const maxPrice = Math.max(...data.map(d => d.medianSold));
+
+  const tbody = document.querySelector("#dataTable tbody");
+  tbody.innerHTML = rows.map(d => `
+    <tr>
+      <td>${d.zip}</td>
+      <td>${d.city}</td>
+      <td>${fmtCurrency(d.medianSold)}
+        <span class="bar-bg"><span class="bar-fill" style="width:${(d.medianSold / maxPrice * 100).toFixed(0)}%"></span></span>
+      </td>
+      <td class="${trendClass(d.yoyTrend)}">${trendLabel(d.yoyTrend)}</td>
+      <td>$${d.pricePerSqft}</td>
+      <td>${d.daysOnMarket}</td>
+      <td>${d.inventory}</td>
+    </tr>
+  `).join("");
+
+  renderSummary(rows);
+
+  // update header arrows
+  document.querySelectorAll("th").forEach(th => {
+    const base = th.textContent.replace(/[▲▼]/g, "").trim();
+    th.innerHTML = base;
+    if (th.dataset.key === sortKey) {
+      th.innerHTML += `<span class="arrow">${sortDir === 1 ? "▲" : "▼"}</span>`;
+    }
+  });
+}
+
+document.querySelectorAll("#dataTable th").forEach(th => {
+  th.addEventListener("click", () => {
+    const key = th.dataset.key;
+    if (sortKey === key) sortDir *= -1;
+    else { sortKey = key; sortDir = 1; }
+    render();
+  });
+});
+
+document.getElementById("search").addEventListener("input", render);
+document.getElementById("cityFilter").addEventListener("change", render);
+document.getElementById("trendFilter").addEventListener("change", render);
+
+populateCityFilter();
+render();
+</script>
+</body>
+</html>
